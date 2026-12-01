@@ -993,7 +993,7 @@ html{overscroll-behavior-x:none}
 <div id="done" hidden></div>
 <div id="amsg" class="f" role="status"></div>
 </div></div>
-<footer class="afoot">&copy; <span id="yr2">2026</span> Laras Gita Milenia<span class="aver"> &middot; v1.0.12 Beta</span></footer>
+<footer class="afoot">&copy; <span id="yr2">2026</span> Laras Gita Milenia<span class="aver"> &middot; v1.0.13 Beta</span></footer>
 </section>
 
 <section id="v_app" hidden>
@@ -1173,7 +1173,7 @@ html{overscroll-behavior-x:none}
 <div class="sdots" role="tablist" aria-label="Pilih widget"><button type="button" class="sdot on" data-i="0" role="tab" aria-selected="true">Cuaca</button><button type="button" class="sdot" data-i="1" role="tab" aria-selected="false">Kalkulator</button></div>
 </div>
 </section>
-<div class="navfoot"><footer class="wm"><span>&copy; <span id="yr">2026</span> Laras Gita Milenia</span><span>v1.0.12 Beta</span></footer></div>
+<div class="navfoot"><footer class="wm"><span>&copy; <span id="yr">2026</span> Laras Gita Milenia</span><span>v1.0.13 Beta</span></footer></div>
 </main>
 </div></div>
 
@@ -1330,7 +1330,7 @@ function normOutstanding(raw){
     row[14]=pairs.filter(pr=>{const qv=r[pr.q],dv=pr.d>=0?r[pr.d]:null;return (qv==null||qv===''||qv===0)&&(dv==null||dv==='')});
     out.push(row);
   }
-  return {rows:out,fmt:uni?'uni':'fici',pairs};
+  return {rows:out,fmt:uni?'uni':'fici',pairs,tcol:uni?iOut:iTot,ccol:iCls};
 }
 async function onPick(key,inp,info){
   const f=inp.files[0];if(!f)return;
@@ -1341,7 +1341,7 @@ async function onPick(key,inp,info){
   try{
     const obuf=key==='o'?await f.arrayBuffer():null;
     let raw=await readFile(f,key==='o'?{cap:'hdr',minCols:14,buf:obuf}:{},m=>tk.set(m)),extra='';
-    if(key==='o'){const n=normOutstanding(raw);raw=n.rows;data.fmt=n.fmt;data.pairs=n.pairs||null;data.obuf=(n.fmt==='fici'||n.fmt==='uni')?obuf:null;extra=n.fmt==='uni'?', format UNI Outstanding Record':n.fmt==='fici'?', format FICI Outstanding Record':', format Shengda'}
+    if(key==='o'){const n=normOutstanding(raw);raw=n.rows;data.fmt=n.fmt;data.pairs=n.pairs||null;data.tcol=n.tcol==null?-1:n.tcol;data.ccol=n.ccol==null?-1:n.ccol;data.obuf=(n.fmt==='fici'||n.fmt==='uni')?obuf:null;extra=n.fmt==='uni'?', format UNI Outstanding Record':n.fmt==='fici'?', format FICI Outstanding Record':', format Shengda'}
     data[key]=raw;html='<span class="ok">✓ '+f.name+'</span> ('+(data[key].length-1).toLocaleString('id-ID')+' baris'+extra+')'}
   catch(e){data[key]=null;if(key==='o')data.obuf=null;html='<span class="err">Gagal membaca file: '+e.message+'</span>'}
   tk.stop();
@@ -1646,8 +1646,24 @@ async function xlsxPatch(buf,edits,opt){
     while((m=re.exec(inner)))cells.push({ci:xlColNum(m[1]),attrs:m[2],body:m[3]||''});
     for(const e of byRow.get(rn)){
       let cell=cells.find(x=>x.ci===e.c);
+      const FRE=/<f\b[^>]*\/>|<f\b[^>]*>[\s\S]*?<\/f>/;
+      if(e.cacheOnly){
+        // hanya memperbarui nilai tersimpan sel berumus, dan hanya bila nilai lamanya salah satu kata yang dikenal (mis. DONE / OUTSTANDING)
+        if(!cell||!FRE.test(cell.body))continue;
+        if(e.onlyIf){const cv=/<v>([\s\S]*?)<\/v>/.exec(cell.body);if(!cv||e.onlyIf.indexOf(String(cv[1]).trim().toUpperCase())<0)continue}
+      }
       if(!cell){cell={ci:e.c,attrs:'',body:''};cells.push(cell)}
       if(e.keep&&/<f\b/.test(cell.body))continue;
+      if(e.cache||e.cacheOnly){
+        // sel berumus: rumus dipertahankan, nilai hasilnya diisi langsung supaya tampil benar tanpa menunggu Excel menghitung ulang
+        const fm=FRE.exec(cell.body);
+        if(fm){
+          const sv0=(/\ss="(\d+)"/.exec(cell.attrs)||[])[1],isS=typeof e.v==='string';
+          cell.attrs=(sv0!=null?' s="'+sv0+'"':'')+(isS?' t="str"':'');
+          cell.body=fm[0]+'<v>'+(isS?xesc(e.v):e.v)+'</v>';
+          cell.edited=true;continue;
+        }
+      }
       let sv=e.d?dateStyle.get(e.c):((/\ss="(\d+)"/.exec(cell.attrs)||[])[1]);
       if(sv==null)sv=sample(e.c,typeof e.v==='number');
       const isStr=typeof e.v==='string';
@@ -1703,6 +1719,10 @@ function recordEdits(r,hidden){
   r.red.forEach((e,i)=>{
     // slot yang terlihat didahulukan; kolom arsip yang disembunyikan hanya dipakai bila slot terlihat sudah penuh
     const all=[...((data.o[i]||[])[14]||[])],free=[...all.filter(vis),...all.filter(pr=>!vis(pr))];
+    // sisa Outstanding sesudah pengurangan (kolom TOTAL) dan statusnya (kolom Clasification)
+    const rw=data.o[i]||[],left=Math.round((num(rw[5])-num(rw[12])-e.qty)*1e6)/1e6;
+    if(data.tcol>=0)edits.push({r:i+1,c:data.tcol,v:left,cache:true});
+    if(data.ccol>=0)edits.push({r:i+1,c:data.ccol,v:left<=0?'DONE':'OUTSTANDING',cacheOnly:true,onlyIf:['DONE','OUTSTANDING']});
     for(const v of r.invs){
       const q=e.by[v.no];if(!q)continue;
       const pr=free.shift();
@@ -1750,19 +1770,20 @@ $('dlo').onclick=async()=>{
     const pot=r.log.filter(l=>!l.bad&&!l.skip).reduce((a,l)=>a+l.q,0),bad=r.log.filter(l=>l.bad),skp=r.log.filter(l=>l.skip),sfx=r.log.filter(l=>/^Material dicocokkan/.test(l.note||''));
     const want=Number($('tot_f').value);
     const runDl=async()=>{
-      setDlProg('msg2',75,'Membuat berkas OUTSTANDING_TERBARU.xlsx');
+      const fnm=recName(data.fmt==='uni'?'UNI':'FICI');
+      setDlProg('msg2',75,'Membuat berkas '+fnm+'.xlsx');
       await uTick();
       let why='';
       if(isRec()&&data.obuf){
         try{
           const u8=await recordFile(r);
-          saveBytes(u8,'OUTSTANDING_TERBARU','xlsx','msg2');
-          setDlProg('msg2',100,'Selesai! File OUTSTANDING_TERBARU.xlsx diunduh, format asli (warna, kolom arsip, Clasification) dipertahankan','ok');
+          saveBytes(u8,fnm,'xlsx','msg2');
+          setDlProg('msg2',100,'Selesai! File '+fnm+'.xlsx diunduh, format asli (warna, kolom arsip, Clasification) dipertahankan','ok');
           return true;
         }catch(er){console.error(er);why=(er&&er.message)||String(er)}
       }
-      const ok=await saveWB(r.wb,'OUTSTANDING_TERBARU','xlsx','xlsx','msg2');
-      if(ok)setDlProg('msg2',100,why?'File diunduh dalam format ringkas karena format asli tidak bisa dipertahankan ('+why+')':'Selesai! File OUTSTANDING_TERBARU.xlsx diunduh',why?'warn':'ok');
+      const ok=await saveWB(r.wb,fnm,'xlsx','xlsx','msg2');
+      if(ok)setDlProg('msg2',100,why?'File diunduh dalam format ringkas karena format asli tidak bisa dipertahankan ('+why+')':'Selesai! File '+fnm+'.xlsx diunduh',why?'warn':'ok');
       return ok;
     };
     const dl2=async()=>{
@@ -1994,6 +2015,8 @@ function save(ext,type){
   saveWB(outWB,fileName,ext,type);
   if(ext==='xls')$('msg').innerHTML+='<br><span class="warn">Format .xls hanya berisi data. Font Times New Roman 12 dan tata letak template ada di file .xlsx.</span>';
 }
+// Nama file hasil pengurangan: "01.12 FICI Outstanding Record" = tanggal unduh (dd.MM) + perusahaan
+function recName(co){const d=new Date(),z=n=>String(n).padStart(2,'0');return z(d.getDate())+'.'+z(d.getMonth()+1)+' '+co+' Outstanding Record'}
 function saveBytes(buf,fname,ext,mid){
   const blob=new Blob([buf],{type:'application/octet-stream'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fname+'.'+ext;
@@ -2770,9 +2793,10 @@ async function uBuild(){
         if(a.wb)edits.push({r:a.r,c:sl.w-1,v:a.wb});
         edits.push({r:a.r,c:sl.d-1,v:a.dt.replace(/-/g,'/')});
         edits.push({r:a.r,c:sl.q-1,v:a.qty})});
-      if(U.rec.cols.out){const oi=U.rec.cols.out-1;byRow.forEach((v,r)=>edits.push({r,c:oi,v:v.q-v.t.shipped,keep:true}))}
+      if(U.rec.cols.out){const oi=U.rec.cols.out-1;byRow.forEach((v,r)=>edits.push({r,c:oi,v:Math.round((v.q-v.t.shipped)*1e6)/1e6,cache:true}))}
+      if(U.rec.cols.cl){const ci2=U.rec.cols.cl-1;byRow.forEach((v,r)=>edits.push({r,c:ci2,v:(v.q-v.t.shipped)<=0?'DONE':'OUTSTANDING',cacheOnly:true,onlyIf:['DONE','OUTSTANDING']}))}
       const u8=await xlsxPatch(U.rec.buf,edits,{sheetName:U.rec.sheet});
-      const nm0=U.rec.name.replace(/\.xlsx$/i,'')+'_updated';
+      const nm0=recName(redMode==='sci'?'SCI':'UNI');
       saveBytes(u8,nm0,'xlsx','msgu');
       setDlProg('msgu',100,'Selesai! File '+nm0+'.xlsx diunduh, format asli dipertahankan','ok');
       btn.disabled=false;return true;
@@ -2843,7 +2867,7 @@ async function uBuild(){
       f('xl/sharedStrings.xml',sstXml),
       f('xl/worksheets/sheet1.xml',wsXml)
     ]);
-    const outName=U.rec.name.replace(/\.xlsx$/i,'')+'_updated';
+    const outName=recName(redMode==='sci'?'SCI':'UNI');
     saveBytes(buf,outName,'xlsx','msgu');
     setDlProg('msgu',100,why?'File '+outName+'.xlsx diunduh dalam format ringkas karena format asli tidak bisa dipertahankan ('+why+')':'Selesai! File '+outName+'.xlsx diunduh',why?'warn':'ok');
     ok=true;
@@ -3047,12 +3071,10 @@ function view(v){
   }else{apply()}
 }
 /* ---- Popup peringatan Beta + changelog (diperbarui tiap versi) ---- */
-const APP_VER='1.0.12-beta';
+const APP_VER='1.0.13-beta';
 const CHANGELOG=[
-  '[Perbaikan] Latar halaman login kini selalu memenuhi layar di PC, termasuk saat halaman login digulir.',
-  '[Perbaikan] Stack cuaca dan kalkulator bisa digeser berulang kali (berputar), dan latar halaman tidak lagi ikut bergeser.',
-  '[Perbaikan] Animasi geser stack disederhanakan: kartu hanya meluncur ke samping.',
-  '[Info] Menu Profil tersambung ke Apps Script lewat file Code.gs terbaru, supaya foto, nomor WhatsApp, dan password tersimpan di sheet Users.',
+  '[Perbaikan] Nama file hasil pengurangan Outstanding kini berformat "01.12 FICI Outstanding Record" (tanggal unduh + perusahaan), juga untuk UNI dan SCI.',
+  '[Perbaikan] Kolom TOTAL dan Clasification pada file hasil pengurangan langsung terisi sisa Outstanding yang sudah dikurangi, tidak hanya kolom qty pengurangannya. Angkanya terbaca benar juga di Protected View dan aplikasi pratinjau.',
   '[Peringatan Beta] Hasil dan data yang ditampilkan masih bisa mengandung kekeliruan; harap cek kembali angkanya.'
 ];
 function betaOpen(){
