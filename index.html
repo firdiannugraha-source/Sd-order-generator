@@ -1710,8 +1710,37 @@ function tglSerial(t){
   return Date.UTC(y,mo-1,d)/86400000+25569;
 }
 // Hasil pengurangan FICI / UNI ditulis ke slot Shipping Date + QTY Shipment yang kosong di file asli
+// RULE: setiap pengurangan Outstanding, kolom TOTAL harus berkurang tepat sebesar qty yang diisi di slot QTY Shipment.
+// File hasil dibuka lagi dan dicek per baris: TOTAL sesudah = TOTAL sebelum - qty terisi. Bila ada yang tidak sama, file tidak diunduh.
+async function auditTotal(u8,edits,tc,qcols,sheetName,beforeFn){
+  if(tc==null||tc<0)return 0;
+  const exp=new Map(),add=new Map();
+  edits.forEach(e=>{
+    if(typeof e.v!=='number')return;
+    if(e.c===tc&&e.cache)exp.set(e.r,e.v);
+    else if(qcols.has(e.c))add.set(e.r,(add.get(e.r)||0)+e.v);
+  });
+  if(!exp.size)return 0;
+  const fail=m=>{const er=new Error(m);er.audit=true;throw er};
+  const buf=u8.slice().buffer;
+  const sheets=await xlRead(null,sheetName?{mode:'all',buf}:{mode:'first',buf});
+  const sh=sheetName?sheets.find(x=>x.name===sheetName):sheets[0];
+  if(!sh)fail('Cek TOTAL gagal: sheet hasil tidak terbaca.');
+  const bad=[];
+  exp.forEach((v,r)=>{
+    const got=(sh.rows[r-1]||[])[tc],q=add.get(r)||0,b=beforeFn(r);
+    if(typeof got!=='number'||Math.abs(got-v)>1e-6)bad.push('baris '+r+': TOTAL di file '+(typeof got==='number'?nf(got):'kosong')+', seharusnya '+nf(v));
+    else if(Math.abs((b-q)-got)>1e-6)bad.push('baris '+r+': TOTAL sebelum '+nf(b)+' - qty terisi '+nf(q)+' = '+nf(b-q)+', tapi TOTAL '+nf(got));
+  });
+  if(bad.length)fail('Cek TOTAL tidak balance ('+bad.length+' baris), file belum diunduh: '+bad.slice(0,5).join('; ')+(bad.length>5?' …':''));
+  return exp.size;
+}
+let AUD=0;
 async function recordFile(r){
-  return xlsxPatch(data.obuf,hidden=>recordEdits(r,hidden),{logRows:r.bukti,logWidths:[26,18,16,16,44,12,14,12,12,50]});
+  let ed=null;
+  const u8=await xlsxPatch(data.obuf,hidden=>{ed=recordEdits(r,hidden);return ed},{logRows:r.bukti,logWidths:[26,18,16,16,44,12,14,12,12,50]});
+  AUD=await auditTotal(u8,ed,data.tcol,new Set((data.pairs||[]).map(p=>p.q)),null,rn=>{const w=data.o[rn-1]||[];return num(w[5])-num(w[12])});
+  return u8;
 }
 function recordEdits(r,hidden){
   const edits=[],noSlot=[];
@@ -1778,9 +1807,9 @@ $('dlo').onclick=async()=>{
         try{
           const u8=await recordFile(r);
           saveBytes(u8,fnm,'xlsx','msg2');
-          setDlProg('msg2',100,'Selesai! File '+fnm+'.xlsx diunduh, format asli (warna, kolom arsip, Clasification) dipertahankan','ok');
+          setDlProg('msg2',100,'Selesai! File '+fnm+'.xlsx diunduh, format asli (warna, kolom arsip, Clasification) dipertahankan'+(AUD?'. Cek TOTAL: '+AUD+' baris berkurang sesuai qty terisi, balance':''),'ok');
           return true;
-        }catch(er){console.error(er);why=(er&&er.message)||String(er)}
+        }catch(er){console.error(er);if(er&&er.audit){setDlProg('msg2',60,er.message,'err');return false}why=(er&&er.message)||String(er)}
       }
       const ok=await saveWB(r.wb,fnm,'xlsx','xlsx','msg2');
       if(ok)setDlProg('msg2',100,why?'File diunduh dalam format ringkas karena format asli tidak bisa dipertahankan ('+why+')':'Selesai! File '+fnm+'.xlsx diunduh',why?'warn':'ok');
@@ -2796,11 +2825,13 @@ async function uBuild(){
       if(U.rec.cols.out){const oi=U.rec.cols.out-1;byRow.forEach((v,r)=>edits.push({r,c:oi,v:Math.round((v.q-v.t.shipped)*1e6)/1e6,cache:true}))}
       if(U.rec.cols.cl){const ci2=U.rec.cols.cl-1;byRow.forEach((v,r)=>edits.push({r,c:ci2,v:(v.q-v.t.shipped)<=0?'DONE':'OUTSTANDING',cacheOnly:true,onlyIf:['DONE','OUTSTANDING']}))}
       const u8=await xlsxPatch(U.rec.buf,edits,{sheetName:U.rec.sheet});
+      const cs=U.rec.slots,cq=U.rec.cols.qty;
+      const nAud=await auditTotal(u8,edits,U.rec.cols.out?U.rec.cols.out-1:-1,new Set(cs.map(x=>x.q-1)),U.rec.sheet,rn=>{const w=U.rec.rawRows[rn-1]||[];let sh=0;cs.forEach(x=>{const v=uNum(w[x.q-1]);if(!isNaN(v))sh+=v});return uNum(w[cq-1])-sh});
       const nm0=recName(redMode==='sci'?'SCI':'UNI');
       saveBytes(u8,nm0,'xlsx','msgu');
-      setDlProg('msgu',100,'Selesai! File '+nm0+'.xlsx diunduh, format asli dipertahankan','ok');
+      setDlProg('msgu',100,'Selesai! File '+nm0+'.xlsx diunduh, format asli dipertahankan'+(nAud?'. Cek TOTAL: '+nAud+' baris berkurang sesuai qty terisi, balance':''),'ok');
       btn.disabled=false;return true;
-    }catch(er){console.error(er);why=(er&&er.message)||String(er)}
+    }catch(er){console.error(er);if(er&&er.audit)throw er;why=(er&&er.message)||String(er)}
     setDlProg('msgu',40,'Format asli tidak bisa dipertahankan ('+why+'), memakai format ringkas','warn');
     setDlProg('msgu',40,'Mengisi tanggal kirim & qty ke '+P.actions.length+' baris');
     await uTick();
@@ -3073,6 +3104,7 @@ function view(v){
 /* ---- Popup peringatan Beta + changelog (diperbarui tiap versi) ---- */
 const APP_VER='1.0.13-beta';
 const CHANGELOG=[
+  '[Rule baru] Setiap pengurangan Outstanding (FICI, SCI, UNI), kolom TOTAL harus berkurang tepat sebesar qty yang diisi. File hasil dicek ulang per baris sebelum diunduh; bila tidak balance, unduhan dibatalkan dan baris bermasalah ditampilkan.',
   '[Perbaikan] Nama file hasil pengurangan Outstanding kini berformat "01.12 FICI Outstanding Record" (tanggal unduh + perusahaan), juga untuk UNI dan SCI.',
   '[Perbaikan] Kolom TOTAL dan Clasification pada file hasil pengurangan langsung terisi sisa Outstanding yang sudah dikurangi, tidak hanya kolom qty pengurangannya. Angkanya terbaca benar juga di Protected View dan aplikasi pratinjau.',
   '[Peringatan Beta] Hasil dan data yang ditampilkan masih bisa mengandung kekeliruan; harap cek kembali angkanya.'
