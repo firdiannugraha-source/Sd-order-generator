@@ -2,6 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src https://script.google.com https://script.googleusercontent.com https://api.open-meteo.com https://cdnjs.cloudflare.com; worker-src blob: 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>STO Hub</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect width=%22100%22 height=%22100%22 rx=%2228%22 fill=%22%23e9f04b%22/%3E%3Cpath d=%22M20 40 44 30 68 40 44 51Z%22 fill=%22%232a2a26%22/%3E%3Cpath d=%22M20 40 44 51V82L20 70Z%22 fill=%22%232a2a26%22/%3E%3Cpath d=%22M44 51 68 40V70L44 82Z%22 fill=%22%232a2a26%22/%3E%3Cpath d=%22M20 40 44 51 68 40M44 51V82%22 fill=%22none%22 stroke=%22%23e9f04b%22 stroke-width=%222.4%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M30 37.5 50 46.5M36 35 56 44%22 stroke=%22%23e9f04b%22 stroke-width=%222.6%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M66 14 69 23M75 22 83 18%22 stroke=%22%232a2a26%22 stroke-width=%224%22 stroke-linecap=%22round%22/%3E%3Ccircle cx=%2270%22 cy=%2272%22 r=%2217%22 fill=%22%23f8f4e6%22/%3E%3Cpath d=%22M62 72.5 68.5 79 79 65.5%22 fill=%22none%22 stroke=%22%232a2a26%22 stroke-width=%225%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
@@ -993,7 +994,7 @@ html{overscroll-behavior-x:none}
 <div id="done" hidden></div>
 <div id="amsg" class="f" role="status"></div>
 </div></div>
-<footer class="afoot">&copy; <span id="yr2">2026</span> Laras Gita Milenia<span class="aver"> &middot; v1.0.13 Beta</span></footer>
+<footer class="afoot">&copy; <span id="yr2">2026</span> Laras Gita Milenia<span class="aver"> &middot; v1.0.14 Beta</span></footer>
 </section>
 
 <section id="v_app" hidden>
@@ -1173,7 +1174,7 @@ html{overscroll-behavior-x:none}
 <div class="sdots" role="tablist" aria-label="Pilih widget"><button type="button" class="sdot on" data-i="0" role="tab" aria-selected="true">Cuaca</button><button type="button" class="sdot" data-i="1" role="tab" aria-selected="false">Kalkulator</button></div>
 </div>
 </section>
-<div class="navfoot"><footer class="wm"><span>&copy; <span id="yr">2026</span> Laras Gita Milenia</span><span>v1.0.13 Beta</span></footer></div>
+<div class="navfoot"><footer class="wm"><span>&copy; <span id="yr">2026</span> Laras Gita Milenia</span><span>v1.0.14 Beta</span></footer></div>
 </main>
 </div></div>
 
@@ -1486,12 +1487,12 @@ $('fi').onchange=async()=>{
       const dup=data.inv.findIndex(x=>x.no===inv.no);
       if(dup>=0){
         // revisi invoice dengan nomor sama: pakai file yang paling baru diubah
-        if(inv.mod>=data.inv[dup].mod){msgs.push('<span class="warn">'+f.name+' menggantikan '+data.inv[dup].name+' (nomor invoice sama, file lebih baru)</span>');data.inv.splice(dup,1)}
-        else{msgs.push('<span class="warn">'+f.name+' dilewati, nomor invoice sama dengan '+data.inv[dup].name+' yang lebih baru</span>');continue}
+        if(inv.mod>=data.inv[dup].mod){msgs.push('<span class="warn">'+uEsc(f.name)+' menggantikan '+uEsc(data.inv[dup].name)+' (nomor invoice sama, file lebih baru)</span>');data.inv.splice(dup,1)}
+        else{msgs.push('<span class="warn">'+uEsc(f.name)+' dilewati, nomor invoice sama dengan '+uEsc(data.inv[dup].name)+' yang lebih baru</span>');continue}
       }
       data.inv.push(inv);
-      msgs.push('<span class="ok">✓ '+inv.no+'</span> ('+inv.lines.length+' baris, '+inv.lines.reduce((a,l)=>a+l.q,0).toLocaleString('id-ID')+' pcs, kirim '+(inv.tgl||'tanggal tidak terbaca')+')');
-    }catch(e){msgs.push('<span class="err">'+f.name+': '+e.message+'</span>')}
+      msgs.push('<span class="ok">✓ '+uEsc(inv.no)+'</span> ('+inv.lines.length+' baris, '+inv.lines.reduce((a,l)=>a+l.q,0).toLocaleString('id-ID')+' pcs, kirim '+(inv.tgl||'tanggal tidak terbaca')+')');
+    }catch(e){msgs.push('<span class="err">'+uEsc(f.name)+': '+uEsc((e&&e.message)||e)+'</span>')}
   }
   info.innerHTML=msgs.join('<br>');
   const ok=data.inv.length>0;$('st_inv').classList.toggle('done',ok);$('st_inv').querySelector('.no').textContent=ok?'\u2713':'2';
@@ -1945,9 +1946,9 @@ function build(){
 
 $('go').onclick=()=>{
   $('msg').textContent='';$('out').innerHTML='';
-  let r;try{r=build()}catch(e){$('msg').innerHTML='<span class="err">Gagal memproses: '+e.message+'</span>';return}
+  let r;try{r=build()}catch(e){$('msg').innerHTML='<span class="err">Gagal memproses: '+uEsc((e&&e.message)||e)+'</span>';return}
   if(!r.tables.length){$('msg').innerHTML='<span class="err">Tabel tidak ditemukan di Shipping Plan. Pastikan baris 2 berisi header “Goods Name & Specification”.</span>';return}
-  if(r.od===odPrefix())$('msg').innerHTML='<span class="warn">ODID baru berisi awalan '+r.od+', belum ada angka di belakangnya.</span>';
+  if(r.od===odPrefix())$('msg').innerHTML='<span class="warn">ODID baru berisi awalan '+uEsc(r.od)+', belum ada angka di belakangnya.</span>';
   outWB=r.wb;outData={aoa:r.aoa,cek:r.cek,rinci:r.rinci};fileName=(data.fmt==='uni'?'SD_ORDER_UNI_PA':'SD_ORDER_FIC_PA')+r.od.replace(/^SD/i,'');prog();logEv('buat_sd_order',r.n);$('dl').disabled=false;$('dl2').disabled=false;
   const short=r.notes.filter(x=>!/kosong/.test(x[4])),empty=r.notes.filter(x=>/kosong/.test(x[4]));
   let h='<div class="card"><b>'+r.blocks.length+' request</b> diproses, <b>'+r.n+' baris</b> SD, total <b>'+r.tot.toLocaleString('id-ID')+' pcs</b>.<br>'+
@@ -2050,7 +2051,7 @@ function saveBytes(buf,fname,ext,mid){
   const blob=new Blob([buf],{type:'application/octet-stream'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fname+'.'+ext;
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
-  $(mid).innerHTML='<span class="ok">File diunduh: '+fname+'.'+ext+'</span>';
+  $(mid).innerHTML='<span class="ok">File diunduh: '+uEsc(fname)+'.'+ext+'</span>';
 }
 async function saveWB(wbk,fname,ext,type,mid){mid=mid||'msg';
   try{
@@ -2058,7 +2059,7 @@ async function saveWB(wbk,fname,ext,type,mid){mid=mid||'msg';
     const bytes=XLSX.write(wbk,{bookType:type,type:'array',compression:false});
     saveBytes(bytes,fname,ext,mid);
     return true;
-  }catch(e){$(mid).innerHTML='<span class="err">Gagal menyimpan: '+((e&&e.message)||e)+'</span>';return false}
+  }catch(e){$(mid).innerHTML='<span class="err">Gagal menyimpan: '+uEsc((e&&e.message)||e)+'</span>';return false}
 }
 $('dl').onclick=()=>save('xlsx','xlsx');
 $('dl2').onclick=()=>save('xls','biff8');
@@ -2398,7 +2399,7 @@ async function repFetch(tk){
     }
     R.cache.set(ck,R.rows.slice());
     R.busy=false;repApply();
-  }catch(e){if(tk!==R.tok)return;R.busy=false;repApply();repStat('');repMsg('<span class="err">'+uEsc((e&&e.message)||e)+'</span>')}
+  }catch(e){if(tk!==R.tok)return;R.busy=false;repApply();repStat('');repMsg('<span class="err">'+uEsc((e&&e.message)||e)+'</span> <button type="button" class="g" data-retry="rep">Coba lagi</button>')}
 }
 // Ambil semua baris perusahaan aktif (untuk unduhan), tidak mengubah preview
 async function repFetchAll(co){
@@ -2937,7 +2938,7 @@ async function drvLoad(){
     drvRender();
   }catch(er){
     if(er.auth)return kick(er.message);
-    list.innerHTML='<div class="err">Gagal memuat data driver: '+esc(er.message)+'</div>';
+    list.innerHTML='<div class="err">Gagal memuat data driver: '+esc(er.message)+'</div><button type="button" class="g" data-retry="drv">Coba lagi</button>';
     if(msg)msg.innerHTML='';
   }
 }
@@ -3083,7 +3084,7 @@ function logEv(ev,n){
 
 function bootDone(){const b=document.getElementById('boot');if(!b||b.classList.contains('gone'))return;b.classList.add('gone');setTimeout(()=>b.remove(),400)}
 setTimeout(()=>{const t=document.getElementById('boot_t');if(t)t.textContent='Menghubungkan ke server… bisa lebih lama kalau server baru aktif.'},5000);
-setTimeout(()=>{if(document.getElementById('boot'))view('auth')},75000);
+setTimeout(()=>{if(document.getElementById('boot')){view('auth');const m=document.getElementById('amsg');if(m)m.innerHTML='<span class="warn">Server tidak merespons. Periksa koneksi internet, lalu muat ulang halaman.</span>'}},75000);
 function view(v){
   const cur=['auth','app','users','profile'].find(x=>!$('v_'+x).hidden);
   clearTimeout(view._t);
@@ -3102,8 +3103,10 @@ function view(v){
   }else{apply()}
 }
 /* ---- Popup peringatan Beta + changelog (diperbarui tiap versi) ---- */
-const APP_VER='1.0.13-beta';
+const APP_VER='1.0.14-beta';
 const CHANGELOG=[
+  '[Keamanan] Teks dari nama file dan isi Excel kini di-escape sebelum ditampilkan, ditambah Content-Security-Policy untuk membatasi sumber skrip dan koneksi.',
+  '[Perbaikan] Tombol "Coba lagi" pada daftar Driver, daftar Pengguna, dan Laporan Invoice saat gagal memuat; pesan jelas bila server tidak merespons saat membuka aplikasi.',
   '[Rule baru] Setiap pengurangan Outstanding (FICI, SCI, UNI), kolom TOTAL harus berkurang tepat sebesar qty yang diisi. File hasil dicek ulang per baris sebelum diunduh; bila tidak balance, unduhan dibatalkan dan baris bermasalah ditampilkan.',
   '[Perbaikan] Nama file hasil pengurangan Outstanding kini berformat "01.12 FICI Outstanding Record" (tanggal unduh + perusahaan), juga untuk UNI dan SCI.',
   '[Perbaikan] Kolom TOTAL dan Clasification pada file hasil pengurangan langsung terisi sisa Outstanding yang sudah dikurangi, tidak hanya kolom qty pengurangannya. Angkanya terbaca benar juga di Protected View dan aplikasi pratinjau.',
@@ -3322,7 +3325,7 @@ const ST={disetujui:['Disetujui','s-ok'],menunggu:['Menunggu','s-wt'],ditolak:['
 async function refreshUsers(silent){
   if(!silent)$('umsg').textContent='Memuat…';
   try{renderUsers(await api('users'));$('umsg').textContent=''}
-  catch(er){if(er.auth)return kick(er.message);if(!silent)$('umsg').innerHTML='<span class="err">'+esc(er.message)+'</span>'}
+  catch(er){if(er.auth)return kick(er.message);if(!silent)$('umsg').innerHTML='<span class="err">'+esc(er.message)+'</span> <button type="button" class="g" data-retry="users">Coba lagi</button>'}
 }
 function row(u,btns){
   const st=u.role==='admin'?['Master','s-ad']:(ST[u.status]||[u.status,'']);
@@ -3609,6 +3612,12 @@ setInterval(pollAdmin,90000);document.addEventListener('visibilitychange',pollAd
   applyDark(init);
   if($('btn_dark'))$('btn_dark').onclick=()=>applyDark(!document.body.classList.contains('dark'));
 })();
+
+/* ---- Tombol Coba lagi (state error) ---- */
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-retry]');if(!b)return;
+  const k=b.dataset.retry;b.disabled=true;
+  if(k==='drv')drvLoad();else if(k==='users')refreshUsers();else if(k==='rep')repReload(false,true);
+});
 </script>
 </body>
 </html>
