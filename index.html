@@ -994,7 +994,7 @@ html{overscroll-behavior-x:none}
 <div id="done" hidden></div>
 <div id="amsg" class="f" role="status"></div>
 </div></div>
-<footer class="afoot">&copy; <span id="yr2">2026</span> Laras Gita Milenia<span class="aver"> &middot; v1.0.16 Beta</span></footer>
+<footer class="afoot">&copy; <span id="yr2">2026</span> Laras Gita Milenia<span class="aver"> &middot; v1.0.17 Beta</span></footer>
 </section>
 
 <section id="v_app" hidden>
@@ -1175,7 +1175,7 @@ html{overscroll-behavior-x:none}
 <div class="sdots" role="tablist" aria-label="Pilih widget"><button type="button" class="sdot on" data-i="0" role="tab" aria-selected="true">Cuaca</button><button type="button" class="sdot" data-i="1" role="tab" aria-selected="false">Kalkulator</button></div>
 </div>
 </section>
-<div class="navfoot"><footer class="wm"><span>&copy; <span id="yr">2026</span> Laras Gita Milenia</span><span>v1.0.16 Beta</span></footer></div>
+<div class="navfoot"><footer class="wm"><span>&copy; <span id="yr">2026</span> Laras Gita Milenia</span><span>v1.0.17 Beta</span></footer></div>
 </main>
 </div></div>
 
@@ -1204,6 +1204,19 @@ function sdPick(c){
   // hasil lama dibuat untuk perusahaan lain: kosongkan supaya tidak terunduh salah
   $('msg').textContent='';$('out').innerHTML='';$('dl').disabled=true;$('dl2').disabled=true;
 }
+// Perusahaan dikenali dari awalan No. PO di file Outstanding: IFC = FICI, IDT = SCI, U = UNI
+function detectCo(rows){
+  const c={fici:0,sci:0,uni:0};
+  for(let i=1;i<(rows||[]).length;i++){
+    const r=rows[i];if(!r)continue;
+    const po=String(r[6]==null?'':r[6]).trim().toUpperCase();
+    if(!po)continue;
+    if(po.startsWith('IFC'))c.fici++;else if(po.startsWith('IDT'))c.sci++;else if(po.startsWith('U'))c.uni++;
+  }
+  const k=Object.keys(c).sort((a,b)=>c[b]-c[a]);
+  return c[k[0]]>0?{co:k[0],n:c,mixed:c[k[1]]>0}:null;
+}
+const PO_PFX={fici:'IFC',sci:'IDT',uni:'U'};
 function setSdCo(c){
   sdCo=c;
   ['fici','sci','uni'].forEach(k=>{const b=$('sd_'+k);if(b){b.classList.toggle('on',k===c);b.setAttribute('aria-selected',k===c?'true':'false')}});
@@ -1357,10 +1370,12 @@ async function onPick(key,inp,info){
     const obuf=key==='o'?await f.arrayBuffer():null;
     let raw=await readFile(f,key==='o'?{cap:'hdr',minCols:14,buf:obuf}:{},m=>tk.set(m)),extra='';
     if(key==='o'){const n=normOutstanding(raw);raw=n.rows;data.fmt=n.fmt;data.pairs=n.pairs||null;data.tcol=n.tcol==null?-1:n.tcol;data.ccol=n.ccol==null?-1:n.ccol;data.obuf=(n.fmt==='fici'||n.fmt==='uni')?obuf:null;
-      if(n.fmt==='uni'){if(/SCI/i.test(f.name)&&!/UNI/i.test(f.name))setSdCo('sci');else if(/UNI/i.test(f.name)&&!/SCI/i.test(f.name))setSdCo('uni');else if(sdCo==='fici')setSdCo('uni')}else setSdCo('fici');
+      const dc=detectCo(raw);data.coDet=dc;
+      if(dc)setSdCo(dc.co);else if(n.fmt==='uni'){if(sdCo==='fici')setSdCo('uni')}else setSdCo('fici');
       extra=n.fmt==='uni'?', format UNI / SCI Outstanding Record':n.fmt==='fici'?', format FICI Outstanding Record':', format Shengda'}
-    data[key]=raw;html='<span class="ok">✓ '+f.name+'</span> ('+(data[key].length-1).toLocaleString('id-ID')+' baris'+extra+')'}
-  catch(e){data[key]=null;if(key==='o')data.obuf=null;html='<span class="err">Gagal membaca file: '+e.message+'</span>'}
+    data[key]=raw;if(key==='o'&&data.coDet)extra+=', perusahaan terdeteksi '+data.coDet.co.toUpperCase()+' (PO berawalan '+PO_PFX[data.coDet.co]+')';
+    html='<span class="ok">✓ '+f.name+'</span> ('+(data[key].length-1).toLocaleString('id-ID')+' baris'+extra+')'}
+  catch(e){data[key]=null;if(key==='o'){data.obuf=null;data.coDet=null}html='<span class="err">Gagal membaca file: '+e.message+'</span>'}
   tk.stop();
   (key==='o'?[$('fo_i'),$('fo2_i')]:[info]).forEach(x=>x.innerHTML=html);
   data.nm[key]=data[key]?f.name:'';
@@ -1964,6 +1979,11 @@ function build(){
 $('go').onclick=()=>{
   $('msg').textContent='';$('out').innerHTML='';
   const tplUni=data.fmt==='uni';
+  const dco=data.coDet;
+  if(dco&&dco.co!==sdCo){
+    $('msg').innerHTML='<span class="err">Nomor PO di file Outstanding berawalan '+PO_PFX[dco.co]+' (perusahaan '+dco.co.toUpperCase()+'), tetapi perusahaan yang dipilih '+sdCo.toUpperCase()+'. Pilih '+dco.co.toUpperCase()+' di atas, atau unggah file Outstanding '+sdCo.toUpperCase()+'.</span>';
+    return;
+  }
   if((sdCo==='fici')===tplUni){
     $('msg').innerHTML='<span class="err">'+(tplUni?'File Outstanding berformat UNI / SCI, tetapi perusahaan yang dipilih FICI. Pilih SCI atau UNI di atas, atau unggah file Outstanding FICI.':'File Outstanding berformat FICI, tetapi perusahaan yang dipilih '+sdCo.toUpperCase()+'. Pilih FICI di atas, atau unggah file Outstanding '+sdCo.toUpperCase()+'.')+'</span>';
     return;
@@ -3126,11 +3146,11 @@ function view(v){
   }else{apply()}
 }
 /* ---- Popup peringatan Beta + changelog (diperbarui tiap versi) ---- */
-const APP_VER='1.0.16-beta';
+const APP_VER='1.0.17-beta';
 const CHANGELOG=[
-  '[Perbaikan] Buat SD Order: kolom customer dan customer code tidak lagi selalu terisi UNI. Sebelumnya perusahaan ditebak dari bentuk file, sedangkan template Outstanding SCI sama dengan UNI sehingga file SCI ikut tertulis UNI.',
-  '[Fitur baru] Menu Buat SD Order kini punya pilihan perusahaan FICI / SCI / UNI. Pilihan terisi otomatis saat file Outstanding diunggah (SCI atau UNI dikenali dari nama file), dan bisa Anda ganti sendiri. Isi kolom customer, customer code, dan nama file hasil (misalnya SD_ORDER_SCI_PA…) mengikuti pilihan ini.',
-  '[Rule baru] Bila pilihan perusahaan tidak cocok dengan format file Outstanding (misalnya memilih FICI tetapi file berformat UNI / SCI), SD Order tidak dibuat dan muncul pesan yang menjelaskan penyebabnya.',
+  '[Perbaikan] Buat SD Order: perusahaan kini dikenali dari awalan nomor PO di file Outstanding (IFC = FICI, IDT = SCI, U = UNI), bukan lagi dari nama file atau bentuk kolom. Kolom customer dan customer code otomatis sesuai perusahaan file yang diunggah.',
+  '[Perbaikan] Setelah file Outstanding dibaca, perusahaan yang terdeteksi ditampilkan di bawah kolom unggah, dan tombol FICI / SCI / UNI otomatis ikut berpindah.',
+  '[Rule baru] Bila perusahaan yang dipilih tidak sama dengan awalan PO di file Outstanding, SD Order tidak dibuat dan muncul pesan yang menjelaskan penyebabnya.',
   '[Peringatan Beta] Hasil dan data yang ditampilkan masih bisa mengandung kekeliruan; harap cek kembali angkanya.'
 ];
 function betaOpen(){
