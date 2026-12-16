@@ -994,11 +994,12 @@ html{overscroll-behavior-x:none}
 <div id="done" hidden></div>
 <div id="amsg" class="f" role="status"></div>
 </div></div>
-<footer class="afoot">&copy; <span id="yr2">2026</span> Laras Gita Milenia<span class="aver"> &middot; v1.0.15 Beta</span></footer>
+<footer class="afoot">&copy; <span id="yr2">2026</span> Laras Gita Milenia<span class="aver"> &middot; v1.0.16 Beta</span></footer>
 </section>
 
 <section id="v_app" hidden>
 <div id="p_sd" role="tabpanel">
+<div class="segs" id="sd_sel" role="tablist" aria-label="Perusahaan SD Order" style="max-width:420px;margin-bottom:16px"><button type="button" id="sd_fici" class="on" style="flex:1">FICI</button><button type="button" id="sd_sci" style="flex:1">SCI</button><button type="button" id="sd_uni" style="flex:1">UNI</button></div>
 <div class="board">
 <section class="col"><div class="chead"><h2>Langkah</h2><span class="kn" id="n_sd_w">0/3</span></div><div class="cbody" id="w_sd" data-empty="Semua langkah sudah terisi"><div class="kc req" id="st1" data-o="1"><div class="ktab"><span class="chip"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4"/><path d="M4 4h13l-2 4 2 4H4"/></svg>Wajib</span><span class="no">1</span></div><label for="fo">File Outstanding (.xls / .xlsx)</label><input type="file" id="fo" accept=".xls,.xlsx"><div class="f" id="fo_i"></div></div><div class="kc req" id="st2" data-o="2"><div class="ktab"><span class="chip"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4"/><path d="M4 4h13l-2 4 2 4H4"/></svg>Wajib</span><span class="no">2</span></div><label for="fs">File Shipping Plan (.xls / .xlsx)</label><input type="file" id="fs" accept=".xls,.xlsx"><div class="f" id="fs_i"></div></div><div class="kc mid" id="st3" data-o="3"><div class="ktab"><span class="chip"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4"/><path d="M4 4h13l-2 4 2 4H4"/></svg>Otomatis</span><span class="no">3</span></div><label for="od">Nomor ODID (kolom ODID)</label><input type="text" id="od" value="" autocomplete="off" spellcheck="false"><div class="f">Awalan SD + tahun + bulan terisi otomatis dan ganti sendiri tiap bulan (SD2611, SD2612, SD2701). Tambahkan nomor urut di belakangnya, misalnya SD26110004, agar langkah ini dianggap selesai.</div></div></div></section>
 <section class="col"><div class="chead"><h2>Hasil</h2></div><div class="cbody"><div class="kc proc"><div class="ktab"><span class="chip"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4"/><path d="M4 4h13l-2 4 2 4H4"/></svg>Proses</span></div>
@@ -1174,7 +1175,7 @@ html{overscroll-behavior-x:none}
 <div class="sdots" role="tablist" aria-label="Pilih widget"><button type="button" class="sdot on" data-i="0" role="tab" aria-selected="true">Cuaca</button><button type="button" class="sdot" data-i="1" role="tab" aria-selected="false">Kalkulator</button></div>
 </div>
 </section>
-<div class="navfoot"><footer class="wm"><span>&copy; <span id="yr">2026</span> Laras Gita Milenia</span><span>v1.0.15 Beta</span></footer></div>
+<div class="navfoot"><footer class="wm"><span>&copy; <span id="yr">2026</span> Laras Gita Milenia</span><span>v1.0.16 Beta</span></footer></div>
 </main>
 </div></div>
 
@@ -1194,6 +1195,19 @@ const uTick=()=>new Promise(r=>setTimeout(r,40));
 const XOPT={type:'array',cellDates:false,cellStyles:false,cellFormula:false,cellHTML:false,cellNF:false,cellText:false};
 let outData=null,outWB=null,fileName='SD_ORDER.xlsx',data={o:null,s:null,inv:[],nm:{o:'',s:''},fmt:'shengda'};
 const isRec=()=>data.fmt==='fici'||data.fmt==='uni';
+// Perusahaan SD Order (FICI / SCI / UNI): menentukan isi kolom customer dan customer code serta nama file hasil.
+// Template Outstanding SCI sama dengan UNI, jadi perusahaan tidak bisa ditebak dari bentuk file saja.
+var sdCo='fici';
+function sdPick(c){
+  if(c===sdCo)return;
+  setSdCo(c);
+  // hasil lama dibuat untuk perusahaan lain: kosongkan supaya tidak terunduh salah
+  $('msg').textContent='';$('out').innerHTML='';$('dl').disabled=true;$('dl2').disabled=true;
+}
+function setSdCo(c){
+  sdCo=c;
+  ['fici','sci','uni'].forEach(k=>{const b=$('sd_'+k);if(b){b.classList.toggle('on',k===c);b.setAttribute('aria-selected',k===c?'true':'false')}});
+}
 // Tanggal apa pun (serial Excel, Date, yyyy/mm/dd, dd/mm/yyyy) dijadikan yyyy-mm-dd supaya bisa dibandingkan
 function dkey(v){
   if(v==null||v==='')return '';
@@ -1342,7 +1356,9 @@ async function onPick(key,inp,info){
   try{
     const obuf=key==='o'?await f.arrayBuffer():null;
     let raw=await readFile(f,key==='o'?{cap:'hdr',minCols:14,buf:obuf}:{},m=>tk.set(m)),extra='';
-    if(key==='o'){const n=normOutstanding(raw);raw=n.rows;data.fmt=n.fmt;data.pairs=n.pairs||null;data.tcol=n.tcol==null?-1:n.tcol;data.ccol=n.ccol==null?-1:n.ccol;data.obuf=(n.fmt==='fici'||n.fmt==='uni')?obuf:null;extra=n.fmt==='uni'?', format UNI Outstanding Record':n.fmt==='fici'?', format FICI Outstanding Record':', format Shengda'}
+    if(key==='o'){const n=normOutstanding(raw);raw=n.rows;data.fmt=n.fmt;data.pairs=n.pairs||null;data.tcol=n.tcol==null?-1:n.tcol;data.ccol=n.ccol==null?-1:n.ccol;data.obuf=(n.fmt==='fici'||n.fmt==='uni')?obuf:null;
+      if(n.fmt==='uni'){if(/SCI/i.test(f.name)&&!/UNI/i.test(f.name))setSdCo('sci');else if(/UNI/i.test(f.name)&&!/SCI/i.test(f.name))setSdCo('uni');else if(sdCo==='fici')setSdCo('uni')}else setSdCo('fici');
+      extra=n.fmt==='uni'?', format UNI / SCI Outstanding Record':n.fmt==='fici'?', format FICI Outstanding Record':', format Shengda'}
     data[key]=raw;html='<span class="ok">✓ '+f.name+'</span> ('+(data[key].length-1).toLocaleString('id-ID')+' baris'+extra+')'}
   catch(e){data[key]=null;if(key==='o')data.obuf=null;html='<span class="err">Gagal membaca file: '+e.message+'</span>'}
   tk.stop();
@@ -1842,6 +1858,7 @@ $('dlo').onclick=async()=>{
 function build(){
   // Outstanding: sisa = Qty pesan (F) - Qty terima (M). Urutan file (atas ke bawah) = urutan pemakaian PO.
   const uni=data.fmt==='uni';
+  const coName=sdCo.toUpperCase();
   const pool={},poolAny={};const {red,log:invLog}=reduce();
   for(let i=1;i<data.o.length;i++){
     const r=data.o[i];if(!r)continue;
@@ -1906,7 +1923,7 @@ function build(){
     prevTi=ti;
     for(const {p,take} of m.values()){
       chk.push({ri:aoa.length,p,take,ti});
-      aoa.push([uni?'UNI':'FICI',uni?'UNI':'FICI',p.po,null,p.po,null,null,p.name,null,null,null,null,null,take,'PCS',p.date,p.mat,od]);n++;tot+=take;
+      aoa.push([coName,coName,p.po,null,p.po,null,null,p.name,null,null,null,null,null,take,'PCS',p.date,p.mat,od]);n++;tot+=take;
     }
   }
   // Cek silang: tiap baris SD dibandingkan lagi dengan baris Outstanding asalnya
@@ -1946,10 +1963,15 @@ function build(){
 
 $('go').onclick=()=>{
   $('msg').textContent='';$('out').innerHTML='';
+  const tplUni=data.fmt==='uni';
+  if((sdCo==='fici')===tplUni){
+    $('msg').innerHTML='<span class="err">'+(tplUni?'File Outstanding berformat UNI / SCI, tetapi perusahaan yang dipilih FICI. Pilih SCI atau UNI di atas, atau unggah file Outstanding FICI.':'File Outstanding berformat FICI, tetapi perusahaan yang dipilih '+sdCo.toUpperCase()+'. Pilih FICI di atas, atau unggah file Outstanding '+sdCo.toUpperCase()+'.')+'</span>';
+    return;
+  }
   let r;try{r=build()}catch(e){$('msg').innerHTML='<span class="err">Gagal memproses: '+uEsc((e&&e.message)||e)+'</span>';return}
   if(!r.tables.length){$('msg').innerHTML='<span class="err">Tabel tidak ditemukan di Shipping Plan. Pastikan baris 2 berisi header “Goods Name & Specification”.</span>';return}
   if(r.od===odPrefix())$('msg').innerHTML='<span class="warn">ODID baru berisi awalan '+uEsc(r.od)+', belum ada angka di belakangnya.</span>';
-  outWB=r.wb;outData={aoa:r.aoa,cek:r.cek,rinci:r.rinci};fileName=(data.fmt==='uni'?'SD_ORDER_UNI_PA':'SD_ORDER_FIC_PA')+r.od.replace(/^SD/i,'');prog();logEv('buat_sd_order',r.n);$('dl').disabled=false;$('dl2').disabled=false;
+  outWB=r.wb;outData={aoa:r.aoa,cek:r.cek,rinci:r.rinci};fileName=(sdCo==='fici'?'SD_ORDER_FIC_PA':'SD_ORDER_'+sdCo.toUpperCase()+'_PA')+r.od.replace(/^SD/i,'');prog();logEv('buat_sd_order',r.n);$('dl').disabled=false;$('dl2').disabled=false;
   const short=r.notes.filter(x=>!/kosong/.test(x[4])),empty=r.notes.filter(x=>/kosong/.test(x[4]));
   let h='<div class="card"><b>'+r.blocks.length+' request</b> diproses, <b>'+r.n+' baris</b> SD, total <b>'+r.tot.toLocaleString('id-ID')+' pcs</b>.<br>'+
    (short.length?'<span class="warn">'+short.length+' request belum terpenuhi penuh</span>':'<span class="ok">Semua request terpenuhi penuh</span>')+
@@ -2122,6 +2144,7 @@ function setTab(t){
 }
 
 // ===== Kurangi Outstanding UNI & SCI =====
+['fici','sci','uni'].forEach(k=>{$('sd_'+k).onclick=()=>sdPick(k)});
 // Aturan: cocokkan No. PO + Material code; nama barang harus sama; waybill yang sudah tercatat dilewati;
 // qty tidak boleh melebihi sisa PO (tidak dipotong sebagian); isi slot Waybill/Shipping Date/QTY Shipment yang kosong.
 const uEsc=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3103,16 +3126,11 @@ function view(v){
   }else{apply()}
 }
 /* ---- Popup peringatan Beta + changelog (diperbarui tiap versi) ---- */
-const APP_VER='1.0.15-beta';
+const APP_VER='1.0.16-beta';
 const CHANGELOG=[
-  '[Aksesibilitas] Warna teks status (sukses, peringatan, error) dan teks sekunder dipertegas agar memenuhi kontras WCAG AA; tombol mata password diperbesar ke 44 px; teks terkecil dinaikkan ke 12 px.',
-  '[Performa] Gambar latar kini WebP dan hanya dimuat satu kali (sebelumnya dua JPEG identik).',
-  '[Stabilitas] Error tak terduga di halaman kini dicatat ke log (maks 5 per sesi) untuk memudahkan pelacakan.',
-  '[Keamanan] Teks dari nama file dan isi Excel kini di-escape sebelum ditampilkan, ditambah Content-Security-Policy untuk membatasi sumber skrip dan koneksi.',
-  '[Perbaikan] Tombol "Coba lagi" pada daftar Driver, daftar Pengguna, dan Laporan Invoice saat gagal memuat; pesan jelas bila server tidak merespons saat membuka aplikasi.',
-  '[Rule baru] Setiap pengurangan Outstanding (FICI, SCI, UNI), kolom TOTAL harus berkurang tepat sebesar qty yang diisi. File hasil dicek ulang per baris sebelum diunduh; bila tidak balance, unduhan dibatalkan dan baris bermasalah ditampilkan.',
-  '[Perbaikan] Nama file hasil pengurangan Outstanding kini berformat "01.12 FICI Outstanding Record" (tanggal unduh + perusahaan), juga untuk UNI dan SCI.',
-  '[Perbaikan] Kolom TOTAL dan Clasification pada file hasil pengurangan langsung terisi sisa Outstanding yang sudah dikurangi, tidak hanya kolom qty pengurangannya. Angkanya terbaca benar juga di Protected View dan aplikasi pratinjau.',
+  '[Perbaikan] Buat SD Order: kolom customer dan customer code tidak lagi selalu terisi UNI. Sebelumnya perusahaan ditebak dari bentuk file, sedangkan template Outstanding SCI sama dengan UNI sehingga file SCI ikut tertulis UNI.',
+  '[Fitur baru] Menu Buat SD Order kini punya pilihan perusahaan FICI / SCI / UNI. Pilihan terisi otomatis saat file Outstanding diunggah (SCI atau UNI dikenali dari nama file), dan bisa Anda ganti sendiri. Isi kolom customer, customer code, dan nama file hasil (misalnya SD_ORDER_SCI_PA…) mengikuti pilihan ini.',
+  '[Rule baru] Bila pilihan perusahaan tidak cocok dengan format file Outstanding (misalnya memilih FICI tetapi file berformat UNI / SCI), SD Order tidak dibuat dan muncul pesan yang menjelaskan penyebabnya.',
   '[Peringatan Beta] Hasil dan data yang ditampilkan masih bisa mengandung kekeliruan; harap cek kembali angkanya.'
 ];
 function betaOpen(){
