@@ -994,7 +994,7 @@ html{overscroll-behavior-x:none}
 <div id="done" hidden></div>
 <div id="amsg" class="f" role="status"></div>
 </div></div>
-<footer class="afoot">&copy; <span id="yr2">2026</span> Laras Gita Milenia<span class="aver"> &middot; v1.0.17 Beta</span></footer>
+<footer class="afoot">&copy; <span id="yr2">2026</span> Laras Gita Milenia<span class="aver"> &middot; v1.0.18 Beta</span></footer>
 </section>
 
 <section id="v_app" hidden>
@@ -1175,7 +1175,7 @@ html{overscroll-behavior-x:none}
 <div class="sdots" role="tablist" aria-label="Pilih widget"><button type="button" class="sdot on" data-i="0" role="tab" aria-selected="true">Cuaca</button><button type="button" class="sdot" data-i="1" role="tab" aria-selected="false">Kalkulator</button></div>
 </div>
 </section>
-<div class="navfoot"><footer class="wm"><span>&copy; <span id="yr">2026</span> Laras Gita Milenia</span><span>v1.0.17 Beta</span></footer></div>
+<div class="navfoot"><footer class="wm"><span>&copy; <span id="yr">2026</span> Laras Gita Milenia</span><span>v1.0.18 Beta</span></footer></div>
 </main>
 </div></div>
 
@@ -1372,7 +1372,7 @@ async function onPick(key,inp,info){
     if(key==='o'){const n=normOutstanding(raw);raw=n.rows;data.fmt=n.fmt;data.pairs=n.pairs||null;data.tcol=n.tcol==null?-1:n.tcol;data.ccol=n.ccol==null?-1:n.ccol;data.obuf=(n.fmt==='fici'||n.fmt==='uni')?obuf:null;
       const dc=detectCo(raw);data.coDet=dc;
       if(dc)setSdCo(dc.co);else if(n.fmt==='uni'){if(sdCo==='fici')setSdCo('uni')}else setSdCo('fici');
-      extra=n.fmt==='uni'?', format UNI / SCI Outstanding Record':n.fmt==='fici'?', format FICI Outstanding Record':', format Shengda'}
+      extra=n.fmt==='uni'?', format Outstanding Record':n.fmt==='fici'?', format FICI Outstanding Record':', format Shengda'}
     data[key]=raw;if(key==='o'&&data.coDet)extra+=', perusahaan terdeteksi '+data.coDet.co.toUpperCase()+' (PO berawalan '+PO_PFX[data.coDet.co]+')';
     html='<span class="ok">✓ '+f.name+'</span> ('+(data[key].length-1).toLocaleString('id-ID')+' baris'+extra+')'}
   catch(e){data[key]=null;if(key==='o'){data.obuf=null;data.coDet=null}html='<span class="err">Gagal membaca file: '+e.message+'</span>'}
@@ -1831,7 +1831,8 @@ $('dlo').onclick=async()=>{
     const pot=r.log.filter(l=>!l.bad&&!l.skip).reduce((a,l)=>a+l.q,0),bad=r.log.filter(l=>l.bad),skp=r.log.filter(l=>l.skip),sfx=r.log.filter(l=>/^Material dicocokkan/.test(l.note||''));
     const want=Number($('tot_f').value);
     const runDl=async()=>{
-      const fnm=recName(data.fmt==='uni'?'UNI':'FICI');
+      const co=(data.coDet&&data.coDet.co)||sdCo;
+      const fnm=recName(co.toUpperCase());
       setDlProg('msg2',75,'Membuat berkas '+fnm+'.xlsx');
       await uTick();
       let why='';
@@ -1848,7 +1849,7 @@ $('dlo').onclick=async()=>{
       return ok;
     };
     const dl2=async()=>{
-      await invGuard(data.fmt==='uni'?'uni':'fici',r.invs.map(v=>({no:v.no,tgl:v.tgl,lines:v.lines})),runDl,'msg2');
+      await invGuard((data.coDet&&data.coDet.co)||sdCo,r.invs.map(v=>({no:v.no,tgl:v.tgl,lines:v.lines})),runDl,'msg2');
       // invoice yang tidak ada barisnya berhasil dikurangi tidak disimpan ke Laporan Invoice, jadi jangan dibiarkan diam-diam
       const ex=data.inv.filter(v=>!r.invs.includes(v));
       if(ex.length){
@@ -1984,7 +1985,8 @@ $('go').onclick=()=>{
     $('msg').innerHTML='<span class="err">Nomor PO di file Outstanding berawalan '+PO_PFX[dco.co]+' (perusahaan '+dco.co.toUpperCase()+'), tetapi perusahaan yang dipilih '+sdCo.toUpperCase()+'. Pilih '+dco.co.toUpperCase()+' di atas, atau unggah file Outstanding '+sdCo.toUpperCase()+'.</span>';
     return;
   }
-  if((sdCo==='fici')===tplUni){
+  // PO IFC yang sudah cocok dengan pilihan FICI boleh memakai format Outstanding Record baru
+  if(tplUni?(sdCo==='fici'&&!dco):sdCo!=='fici'){
     $('msg').innerHTML='<span class="err">'+(tplUni?'File Outstanding berformat UNI / SCI, tetapi perusahaan yang dipilih FICI. Pilih SCI atau UNI di atas, atau unggah file Outstanding FICI.':'File Outstanding berformat FICI, tetapi perusahaan yang dipilih '+sdCo.toUpperCase()+'. Pilih FICI di atas, atau unggah file Outstanding '+sdCo.toUpperCase()+'.')+'</span>';
     return;
   }
@@ -3146,11 +3148,10 @@ function view(v){
   }else{apply()}
 }
 /* ---- Popup peringatan Beta + changelog (diperbarui tiap versi) ---- */
-const APP_VER='1.0.17-beta';
+const APP_VER='1.0.18-beta';
 const CHANGELOG=[
-  '[Perbaikan] Buat SD Order: perusahaan kini dikenali dari awalan nomor PO di file Outstanding (IFC = FICI, IDT = SCI, U = UNI), bukan lagi dari nama file atau bentuk kolom. Kolom customer dan customer code otomatis sesuai perusahaan file yang diunggah.',
-  '[Perbaikan] Setelah file Outstanding dibaca, perusahaan yang terdeteksi ditampilkan di bawah kolom unggah, dan tombol FICI / SCI / UNI otomatis ikut berpindah.',
-  '[Rule baru] Bila perusahaan yang dipilih tidak sama dengan awalan PO di file Outstanding, SD Order tidak dibuat dan muncul pesan yang menjelaskan penyebabnya.',
+  '[Perbaikan] Buat SD Order: file Outstanding FICI dengan format Outstanding Record baru tidak lagi ditolak sebagai file UNI / SCI. Customer dan customer code terisi FICI.',
+  '[Perbaikan] Unduh Outstanding Terbaru: nama file dan pencatatan Laporan Invoice kini mengikuti perusahaan dari nomor PO, tidak lagi otomatis UNI.',
   '[Peringatan Beta] Hasil dan data yang ditampilkan masih bisa mengandung kekeliruan; harap cek kembali angkanya.'
 ];
 function betaOpen(){
